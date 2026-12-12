@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Verifikasi Dokumen · SIMAS-TERPADU</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Poppins:wght@600&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/config.js"></script>
+</head>
+<body>
+  <main class="login" id="isi">
+    <section class="login-card" style="width:min(520px,100%)" aria-live="polite">
+      <div class="brand-l"><span class="logo" aria-hidden="true">S</span><div><b>SIMAS-TERPADU</b><small>Portal verifikasi publik</small></div></div>
+      <div id="hasil"><p class="kecil">Memeriksa kode verifikasi…</p></div>
+    </section>
+  </main>
+  <script>
+  (function () {
+    'use strict';
+    var kode = (new URLSearchParams(location.search).get('k') || '').trim().toUpperCase();
+    var out = document.getElementById('hasil');
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+    function tgl(s) {
+      var b = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+      var t = String(s || '').slice(0, 10).split('-');
+      return t.length === 3 ? Number(t[2]) + ' ' + b[Number(t[1]) - 1] + ' ' + t[0] : esc(s);
+    }
+    function tampil(html) { out.innerHTML = html; }
+    if (!/^[A-F0-9]{16}$/.test(kode)) {
+      tampil('<div class="kosong bad"><p>Kode verifikasi tidak valid. Pindai ulang QR Code pada dokumen.</p></div>');
+      return;
+    }
+    var url = window.SIMAS_CONFIG.GAS_API_URL + '?action=verify&k=' + encodeURIComponent(kode);
+    fetch(url).then(function (r) { return r.json(); }).then(function (res) {
+      if (!res.ok) throw new Error(res.error && res.error.message || 'Gagal memeriksa.');
+      var d = res.data;
+      if (!d.valid && !d.nomor) { tampil('<div class="kosong bad"><p>' + esc(d.pesan || 'Dokumen tidak ditemukan.') + '</p></div>'); return; }
+      var sah = d.valid;
+      var badge = sah
+        ? '<span class="pill pill-success">DOKUMEN SAH &amp; TERVERIFIKASI</span>'
+        : '<span class="pill pill-danger">' + esc(d.status || 'Tidak sah') + '</span>';
+      var baris = function (l, v, mono) { return '<div style="display:grid;grid-template-columns:150px 1fr;gap:8px;padding:10px 0;border-top:1px solid #E5E7EB"><div class="kecil">' + l + '</div><div class="' + (mono ? 'mono' : '') + '">' + v + '</div></div>'; };
+      tampil(
+        '<div style="margin-bottom:12px">' + badge + '</div>' +
+        '<p class="kecil">Instansi penerbit</p><p><b>' + esc(d.instansi && d.instansi.nama) + '</b><br><span class="kecil">NPSN ' + esc(d.instansi && d.instansi.npsn) + ' · ' + esc(d.instansi && d.instansi.kab_kota) + '</span></p>' +
+        baris('Jenis dokumen', esc(d.jenis)) +
+        baris('Nomor dokumen', esc(d.nomor), true) +
+        baris('Tanggal terbit', tgl(d.tanggal)) +
+        (d.penandatangan ? baris('Penandatangan', esc(d.penandatangan)) : '') +
+        baris('Hash HMAC', '<span class="mono" style="word-break:break-all;font-size:12px">' + esc(d.hash) + '</span>') +
+        '<p class="kecil" style="margin-top:12px">Dokumen diterbitkan melalui SIMAS-TERPADU dan diverifikasi secara kriptografis (HMAC-SHA256). Nominal tidak ditampilkan pada halaman publik.</p>'
+      );
+    }).catch(function () {
+      tampil('<div class="kosong bad"><p>Layanan verifikasi belum dapat dihubungi. Coba lagi beberapa saat.</p></div>');
+    });
+  })();
+  </script>
+</body>
+</html>
